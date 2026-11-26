@@ -4,12 +4,71 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="./vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>mkxp-z-nostalgist</title>
+    <title>Sénarium - Demo Terrax</title>
     <style>
       .Gamepad-controller.is-active {
         box-shadow: 0 0 50px currentColor;
       }
+      @font-face { font-family: "PixelPlay"; src: url("./pixelplay.ttf"); }
+      /* écran de chargement de la démo (au-dessus du jeu, sous le cercle de progression du lecteur) */
+      #demo-loading {
+        position: fixed; inset: 0; z-index: 1;
+        background: #000 url("./loading.jpg") center / cover no-repeat;
+        image-rendering: pixelated;
+        font-family: "PixelPlay", Georgia, serif; color: #efe4c8; text-align: center;
+        transition: opacity 0.8s;
+      }
+      #demo-loading h1 {
+        position: absolute; left: 0; right: 0; top: 16%; margin: 0;
+        font-size: clamp(36px, 7vw, 72px); font-weight: normal; letter-spacing: 0.08em;
+        color: #e6c97a; text-shadow: 3px 3px 0 #14201a;
+      }
+      #demo-loading .sub { position: absolute; left: 0; right: 0; top: calc(16% + clamp(48px, 9vw, 90px)); margin: 0; font-size: clamp(16px, 2.4vw, 24px); }
+      #demo-loading .msg { position: absolute; left: 16px; right: 16px; bottom: 22%; margin: 0; font-size: clamp(15px, 2vw, 20px); }
+      #demo-loading .hint { position: absolute; left: 16px; right: 16px; bottom: 8%; margin: 0; font-size: clamp(13px, 1.6vw, 16px); opacity: 0.75; }
+      #demo-loading .dots::after { content: ""; animation: dots 1.5s steps(4) infinite; }
+      @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
     </style>
+    <script>
+      // la démo écrit « DEMO_READY » dans la console du moteur quand l'écran de choix s'affiche : on retire alors
+      // l'écran de chargement (au plus tard après 3 minutes)
+      (function () {
+        function ready() {
+          var el = document.getElementById("demo-loading");
+          if (!el || el.dataset.gone) return;
+          el.dataset.gone = "1"; el.style.opacity = "0";
+          var sp = document.getElementById("spinner-target");   // le cercle du lecteur reste sinon par-dessus le jeu
+          if (sp) sp.style.display = "none";
+          setTimeout(function () { el.remove(); }, 900);
+        }
+        ["log", "info", "warn", "error"].forEach(function (k) {
+          var orig = console[k];
+          console[k] = function () {
+            try {
+              for (var i = 0; i < arguments.length; i++) {
+                if (String(arguments[i]).indexOf("DEMO_READY") >= 0) { ready(); break; }
+              }
+            } catch (e) {}
+            return orig.apply(console, arguments);
+          };
+        });
+        setTimeout(ready, 180000);
+        // texte selon l'étape : téléchargement (cercle visible), démarrage (cercle parti), clic demandé (▶)
+        setInterval(function () {
+          var msg = document.getElementById("demo-msg");
+          if (!msg) return;
+          var pb = document.getElementById("progressbar-target");
+          var pr = document.getElementById("user-activation-prompt");
+          var vis = function (e) { return e && e.isConnected && getComputedStyle(e).display !== "none"; };
+          var state = vis(pr) ? "click" : (vis(pb) && pb.textContent.indexOf("100%") < 0) ? "dl" : vis(pb) ? "start" : msg.dataset.state;
+          if (state === msg.dataset.state) return;
+          msg.dataset.state = state;
+          if (state === "click") msg.innerHTML = "Click to start";
+          else if (state === "dl") msg.innerHTML = 'Downloading the game (about 60 MB, only the first time)<span class="dots"></span>';
+          else if (state === "start") msg.innerHTML = 'Starting the engine<span class="dots"></span>';
+        }, 300);
+      })();
+    </script>
     <script type="module" crossorigin src="./assets/index-DveAJA3b.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-lP0ZUypO.css">
   </head>
@@ -31,6 +90,12 @@
         }, 5000);
       }
     </script>
+    <div id="demo-loading">
+      <h1>SÉNARIUM</h1>
+      <p class="sub">Demo: the fight against Terrax</p>
+      <p class="msg" id="demo-msg">Loading<span class="dots"></span></p>
+      <p class="hint">Mouse: slash the lines and click. Keyboard: arrows, Enter, Esc.</p>
+    </div>
     <div
       id="spinner-target"
       style="
@@ -42,6 +107,7 @@
         display: flex;
         justify-content: center;
         align-items: center;
+        z-index: 2;
       "
     >
       <div
